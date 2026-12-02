@@ -15,9 +15,9 @@ import studentsConfident from '../../assets/hero/students-confident.webp';
 import dmitFingerprint from '../../assets/hero/dmit-fingerprint.webp';
 import psychometricOnline from '../../assets/hero/psychometric-online.webp';
 import schoolClassroom from '../../assets/hero/school-classroom.webp';
-import coverPathshala from '../../assets/krishna_pathsala2.webp';
-import coverRamayan from '../../assets/Ramayan2.webp';
-import coverGanesha from '../../assets/myfriendganesha2.webp';
+import coverPathshala from '../../assets/krishna_classroom.jpeg';
+import coverRamayan from '../../assets/Ramayan2.jpeg';
+import coverGanesha from '../../assets/Myfriendganesha2.jpeg';
 
 /**
  * The homepage story, told as the visitor scrolls: what Paavan Setu does,
@@ -95,7 +95,7 @@ function buildChapters({ whyTitle, whyDescription, achievements }) {
       key: 'books',
       label: 'Value books',
       title: 'Books that carry values home.',
-      body: 'Gujarati books for children that retell the Ramayana, the Gita and more as stories a child steps into, used in 50+ schools across Gujarat.',
+      body: 'Books for children, in English and Gujarati, that retell the Ramayana, the Gita and more as stories a child steps into, used in 50+ schools across Gujarat.',
       points: [
         'Stories children live, not lectures',
         'Activities for home and the classroom',
@@ -106,7 +106,7 @@ function buildChapters({ whyTitle, whyDescription, achievements }) {
       visual: {
         type: 'books',
         covers: [
-          { src: coverPathshala, alt: 'Krishna ni Pathshala book cover' },
+          { src: coverPathshala, alt: "Krishna's Classroom book cover" },
           { src: coverRamayan, alt: 'Ramayan book cover' },
           { src: coverGanesha, alt: 'My Friend Ganesha book cover' },
         ],

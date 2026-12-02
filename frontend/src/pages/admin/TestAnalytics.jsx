@@ -20,6 +20,7 @@ import {
 } from 'recharts';
 import { adminRequest, adminGetTests, adminGetTestAnalytics, adminGetTestAnalyticsBySlug, logApiFailure, resolveTestImage } from '../../lib/api';
 import FormAlerts from '../../components/ui/FormAlerts';
+import brandLogoUrl from '../../assets/logo_final.png';
 
 const COLORS = ['#e8b86d', '#34d399', '#60a5fa', '#a78bfa', '#f472b6', '#fb923c', '#f87171', '#4ade80'];
 
@@ -269,27 +270,162 @@ const pdfClean = (s) => String(s ?? '')
 
 const pdfFile = (s) => pdfClean(s).replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 60) || 'report';
 
-/* Minimal flow layout: cursor `y`, `need(h)` paginates before overflow, footer
-   (title + page numbers) is stamped on every page at the end. */
+/* Brand palette, sampled from the Paavan Setu logo. */
+const BRAND_GREEN = [14, 92, 46];
+const BRAND_BLUE = [24, 92, 148];
+const BRAND_INK = [17, 34, 64];
+
+/* The logo PNG is a 500x500 square with transparent padding around the
+   artwork. Crop it to the artwork once (by alpha) so it sits flush in the
+   header and footer, and cache the result for later downloads. Resolves to
+   null if the image can't load, so the report still builds without it. */
+let brandLogoPromise = null;
+function loadBrandLogo() {
+  if (!brandLogoPromise) {
+    brandLogoPromise = new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const c = document.createElement('canvas');
+          c.width = img.naturalWidth;
+          c.height = img.naturalHeight;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          const { data } = ctx.getImageData(0, 0, c.width, c.height);
+          let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+          for (let y = 0; y < c.height; y++) {
+            for (let x = 0; x < c.width; x++) {
+              if (data[(y * c.width + x) * 4 + 3] > 16) {
+                if (x < x0) x0 = x;
+                if (x > x1) x1 = x;
+                if (y < y0) y0 = y;
+                if (y > y1) y1 = y;
+              }
+            }
+          }
+          if (x1 < 0) { resolve(null); return; }
+          const w = x1 - x0 + 1;
+          const h = y1 - y0 + 1;
+          const out = document.createElement('canvas');
+          out.width = w;
+          out.height = h;
+          out.getContext('2d').drawImage(c, x0, y0, w, h, 0, 0, w, h);
+          // Green-to-blue band as a stretched image: sliced rects leave hairline
+          // seams in some viewers, a real gradient image doesn't.
+          const band = document.createElement('canvas');
+          band.width = 600;
+          band.height = 4;
+          const bctx = band.getContext('2d');
+          const grad = bctx.createLinearGradient(0, 0, band.width, 0);
+          grad.addColorStop(0, `rgb(${BRAND_GREEN.join(',')})`);
+          grad.addColorStop(1, `rgb(${BRAND_BLUE.join(',')})`);
+          bctx.fillStyle = grad;
+          bctx.fillRect(0, 0, band.width, band.height);
+          resolve({ data: out.toDataURL('image/png'), ratio: w / h, band: band.toDataURL('image/png') });
+        } catch {
+          resolve(null);
+        }
+      };
+      img.onerror = () => resolve(null);
+      img.src = brandLogoUrl;
+    }).then((logo) => {
+      if (!logo) brandLogoPromise = null; // retry on the next download
+      return logo;
+    });
+  }
+  return brandLogoPromise;
+}
+
+/* Horizontal green-to-blue band: the pre-rendered gradient image when the
+   brand assets loaded, otherwise interpolated slices (jsPDF has no simple
+   gradient fill). */
+function pdfBrandBand(doc, x, y, w, h, logo) {
+  if (logo?.band) {
+    doc.addImage(logo.band, 'PNG', x, y, w, h, 'brandBand', 'FAST');
+    return;
+  }
+  const steps = 40;
+  const sw = w / steps;
+  for (let i = 0; i < steps; i++) {
+    const t = i / (steps - 1);
+    doc.setFillColor(
+      Math.round(BRAND_GREEN[0] + (BRAND_BLUE[0] - BRAND_GREEN[0]) * t),
+      Math.round(BRAND_GREEN[1] + (BRAND_BLUE[1] - BRAND_GREEN[1]) * t),
+      Math.round(BRAND_GREEN[2] + (BRAND_BLUE[2] - BRAND_GREEN[2]) * t),
+    );
+    // Overlap each slice into the next so no hairline seams show when rendered.
+    doc.rect(x + i * sw, y, i === steps - 1 ? sw : sw + 0.6, h, 'F');
+  }
+}
+
+/* Trim text to a measured width (in the current font) with an ellipsis. */
+function pdfFit(doc, text, maxW) {
+  let t = pdfClean(text);
+  if (doc.getTextWidth(t) <= maxW) return t;
+  while (t.length > 1 && doc.getTextWidth(`${t}...`) > maxW) t = t.slice(0, -1);
+  return `${t.trimEnd()}...`;
+}
+
+/* Minimal flow layout: cursor `y`, `need(h)` paginates before overflow. The
+   branding pass at the end stamps a running header on pages 2+ and the logo
+   footer (label + page numbers) on every page. */
 function pdfDoc(title) {
   const doc = new jsPDF('p', 'mm', 'a4');
   const M = 15;
   const W = 210 - M * 2;
-  const BOTTOM = 297 - 18;
+  const BOTTOM = 297 - 20;
+  const TOP_CONT = 24; // below the running header on continuation pages
   let y = M;
-  const need = (h) => { if (y + h > BOTTOM) { doc.addPage(); y = M; } };
+  const need = (h) => { if (y + h > BOTTOM) { doc.addPage(); y = TOP_CONT; } };
   const gap = (h) => { y += h; };
-  const footer = (leftLabel) => {
+  const footer = (leftLabel, { logo, runningTitle } = {}) => {
     const n = doc.getNumberOfPages();
     for (let i = 1; i <= n; i++) {
       doc.setPage(i);
-      doc.setDrawColor(220);
-      doc.line(M, 287, 210 - M, 287);
+
+      // Running header on continuation pages: brand band, report title, logo.
+      if (i > 1) {
+        pdfBrandBand(doc, 0, 0, 210, 1.6, logo);
+        let titleRight = 210 - M;
+        if (logo) {
+          const lh = 9;
+          const lw = lh * logo.ratio;
+          doc.addImage(logo.data, 'PNG', 210 - M - lw, 5, lw, lh, 'brandLogo', 'FAST');
+          titleRight = 210 - M - lw - 4;
+        }
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(...BRAND_INK);
+        doc.text(pdfFit(doc, runningTitle || title, titleRight - M), M, 11);
+        doc.setDrawColor(229, 231, 235);
+        doc.setLineWidth(0.2);
+        doc.line(M, 17, 210 - M, 17);
+      }
+
+      // Footer: hairline, small logo, label, page number.
+      doc.setDrawColor(229, 231, 235);
+      doc.setLineWidth(0.2);
+      doc.line(M, 284, 210 - M, 284);
+      let textX = M;
+      if (logo) {
+        const lh = 7;
+        const lw = lh * logo.ratio;
+        doc.addImage(logo.data, 'PNG', M, 286.5, lw, lh, 'brandLogo', 'FAST');
+        textX = M + lw + 3;
+        doc.setDrawColor(209, 213, 219);
+        doc.line(textX - 1.5, 287, textX - 1.5, 293);
+      }
       doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(120, 128, 140);
+      doc.text(pdfFit(doc, leftLabel, 210 - M - 22 - textX), textX + 0.5, 289.3);
+      doc.setFontSize(7);
+      doc.setTextColor(160, 166, 176);
+      doc.text('Confidential - prepared for counselling use', textX + 0.5, 292.6);
+      doc.setFont('helvetica', 'bold');
       doc.setFontSize(8);
-      doc.setTextColor(150);
-      doc.text(pdfClean(leftLabel).slice(0, 110), M, 292);
-      doc.text(`Page ${i} of ${n}`, 210 - M, 292, { align: 'right' });
+      doc.setTextColor(...BRAND_INK);
+      doc.text(`Page ${i} of ${n}`, 210 - M, 291, { align: 'right' });
     }
   };
   return { doc, M, W, BOTTOM, need, gap, footer, getY: () => y, setY: (v) => { y = v; } };
@@ -297,14 +433,23 @@ function pdfDoc(title) {
 
 function pdfHeading(L, text, size = 13) {
   L.need(12);
+  const major = size >= 13;
+  if (major) {
+    L.doc.setFillColor(...BRAND_GREEN);
+    L.doc.rect(L.M, L.getY() + 1.6, 1.2, 5.6, 'F');
+  }
   L.doc.setFont('helvetica', 'bold');
   L.doc.setFontSize(size);
-  L.doc.setTextColor(17, 24, 39);
-  L.doc.text(pdfClean(text), L.M, L.getY() + 6);
+  L.doc.setTextColor(...BRAND_INK);
+  L.doc.text(pdfClean(text), major ? L.M + 3.5 : L.M, L.getY() + 6);
   L.setY(L.getY() + 10);
 }
 
 function pdfPara(L, text, { size = 10, color = [55, 65, 81], vgap = 2 } = {}) {
+  // Set the font before wrapping: splitTextToSize measures with the current
+  // font, and a smaller leftover size made lines run past the right margin.
+  L.doc.setFont('helvetica', 'normal');
+  L.doc.setFontSize(size);
   const lines = L.doc.splitTextToSize(pdfClean(text), L.W);
   L.need(lines.length * (size * 0.45) + vgap);
   L.doc.setFont('helvetica', 'normal');
@@ -317,6 +462,8 @@ function pdfPara(L, text, { size = 10, color = [55, 65, 81], vgap = 2 } = {}) {
 function pdfBullets(L, items) {
   items.forEach(({ head, body }) => {
     const line = head ? `${head}: ${body}` : body;
+    L.doc.setFont('helvetica', head ? 'bold' : 'normal');
+    L.doc.setFontSize(10);
     const lines = L.doc.splitTextToSize(`- ${pdfClean(line)}`, L.W - 4);
     L.need(lines.length * 4.6 + 1.5);
     L.doc.setFont('helvetica', head ? 'bold' : 'normal');
@@ -451,9 +598,10 @@ function pdfBars(L, items, max) {
     L.doc.setFont('helvetica', 'bold');
     L.doc.setFontSize(9);
     L.doc.setTextColor(17, 24, 39);
-    L.doc.text(pdfClean(label).slice(0, 40), L.M, y + 4);
-    const barX = L.M + 62;
-    const barW = L.W - 62 - 34;
+    L.doc.text(pdfFit(L.doc, label, 47), L.M, y + 4);
+    const barX = L.M + 50;
+    const noteW = 50;
+    const barW = L.W - 50 - noteW - 2;
     const frac = max > 0 ? Math.max(0, Math.min(1, Number(value) / max)) : 0;
     L.doc.setFillColor(243, 244, 246);
     L.doc.rect(barX, y, barW, 5, 'F');
@@ -461,7 +609,8 @@ function pdfBars(L, items, max) {
     L.doc.rect(barX, y, barW * frac, 5, 'F');
     L.doc.setFont('helvetica', 'normal');
     L.doc.setTextColor(75, 85, 99);
-    L.doc.text(pdfClean(note).slice(0, 30), barX + barW + 2, y + 4);
+    L.doc.setFontSize(8.5);
+    L.doc.text(pdfFit(L.doc, note, noteW - 1), barX + barW + 3, y + 4);
     L.setY(y + 10);
   });
   L.gap(2);
@@ -470,29 +619,75 @@ function pdfBars(L, items, max) {
 function buildCounsellingPdf(d) {
   const title = `${d.testName} - Counselling Report`;
   const L = pdfDoc(title);
-  const { doc } = L;
+  const { doc, M, W } = L;
+  const logo = d.logo || null;
+  doc.setProperties({ title: pdfClean(`${title} - ${d.learner}`), author: 'Paavan Setu', creator: 'Paavan Setu', subject: 'Counselling Report' });
 
-  // Branded title band (navy) + learner info block, reference-report style.
-  doc.setFillColor(17, 34, 64);
-  doc.rect(0, 0, 210, 22, 'F');
+  // Letterhead: brand band, logo left, report title block right.
+  pdfBrandBand(doc, 0, 0, 210, 2.2, logo);
+  const logoH = 22;
+  const logoW = logo ? logoH * logo.ratio : 0;
+  if (logo) {
+    doc.addImage(logo.data, 'PNG', M, 8, logoW, logoH, 'brandLogo', 'FAST');
+  } else {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(18);
+    doc.setTextColor(...BRAND_GREEN);
+    doc.text('Paavan Setu', M, 20);
+  }
+  const right = 210 - M;
+  const titleMaxW = W - (logo ? logoW : 45) - 10;
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(15);
-  doc.setTextColor(255, 255, 255);
-  doc.text(pdfClean(d.testName).slice(0, 55), L.M, 13);
-  doc.setFontSize(10);
-  doc.setTextColor(17, 24, 39);
-  let iy = 29;
-  [
-    `Name: ${d.learner}`,
-    `Email: ${d.email}`,
-    `Date: ${d.when}`,
-    `Test: ${d.testName}  |  Status: ${d.status}  |  Mode: ${d.mode}`,
-  ].forEach((line) => {
+  doc.setFontSize(8);
+  doc.setTextColor(...BRAND_GREEN);
+  // Letter-spaced eyebrow; align:'right' ignores charSpace, so place it by hand.
+  const eyebrow = 'COUNSELLING REPORT';
+  const eyebrowSpace = 0.6;
+  doc.setCharSpace(eyebrowSpace);
+  doc.text(eyebrow, right - doc.getTextWidth(eyebrow) - eyebrowSpace * (eyebrow.length - 1), 13.5);
+  doc.setCharSpace(0);
+  doc.setFontSize(14.5);
+  doc.setTextColor(...BRAND_INK);
+  const titleLines = doc.splitTextToSize(pdfClean(d.testName), titleMaxW).slice(0, 2);
+  doc.text(titleLines, right, 20, { align: 'right' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(120, 128, 140);
+  doc.text(`Generated ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`, right, 20 + titleLines.length * 6 - 0.5, { align: 'right' });
+
+  const ruleY = Math.max(8 + logoH, 20 + titleLines.length * 6) + 4;
+  doc.setDrawColor(229, 231, 235);
+  doc.setLineWidth(0.3);
+  doc.line(M, ruleY, right, ruleY);
+
+  // Learner details card: two columns of label/value pairs.
+  const cardY = ruleY + 5;
+  const cardH = 27;
+  doc.setFillColor(246, 249, 247);
+  doc.setDrawColor(226, 234, 229);
+  doc.roundedRect(M, cardY, W, cardH, 2, 2, 'FD');
+  doc.setFillColor(...BRAND_GREEN);
+  doc.rect(M, cardY + 2, 1.2, cardH - 4, 'F');
+  const colW = (W - 10) / 2;
+  const field = (label, value, x, y) => {
     doc.setFont('helvetica', 'normal');
-    doc.text(pdfClean(line).slice(0, 95), L.M, iy);
-    iy += 5.5;
-  });
-  L.setY(iy + 3);
+    doc.setFontSize(7);
+    doc.setTextColor(120, 128, 140);
+    doc.setCharSpace(0.3);
+    doc.text(label.toUpperCase(), x, y);
+    doc.setCharSpace(0);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(...BRAND_INK);
+    doc.text(pdfFit(doc, value, colW - 4), x, y + 4.6);
+  };
+  const c1 = M + 6;
+  const c2 = M + 6 + colW;
+  field('Student', d.learner, c1, cardY + 7);
+  field('Email', d.email, c2, cardY + 7);
+  field('Attempt date', d.when, c1, cardY + 18);
+  field('Status  /  Mode', `${d.status}  /  ${d.mode === 'scored' ? 'Scored' : 'Profile'}`, c2, cardY + 18);
+  L.setY(cardY + cardH + 7);
 
   // Key outcome
   pdfHeading(L, 'Key Outcome');
@@ -593,7 +788,7 @@ function buildCounsellingPdf(d) {
 
   // The footer used to carry only the learner's first name, so a loose page
   // said nothing about which test or report it came from.
-  L.footer(`Paavan Setu - ${title} - ${d.learner}`);
+  L.footer(`Paavan Setu  |  ${title}  |  ${d.learner}`, { logo, runningTitle: `${d.testName}  -  ${d.learner}` });
   doc.save(d.filename);
 }
 
@@ -641,7 +836,9 @@ function ResultDetailsDialog({ open, onClose, result, test, cohort, rank }) {
         return bounds.findIndex(([lo, hi]) => pct >= lo && pct < hi);
       };
       const myBucket = result.percentage != null ? bucketOf(result.percentage) : -1;
+      const logo = await loadBrandLogo();
       buildCounsellingPdf({
+        logo,
         testName: test?.name || result.testName || 'Assessment',
         learner: result.user?.name || 'Anonymous',
         firstName,

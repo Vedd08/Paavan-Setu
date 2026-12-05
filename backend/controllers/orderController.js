@@ -5,6 +5,7 @@ const Book = require('../models/Book');
 const mongoose = require('mongoose');
 const { safeRegex, paginate } = require('../utils/query');
 const { sendOrderEmails } = require('../utils/orderEmails');
+const { sendOrderWhatsApp } = require('../utils/orderWhatsApp');
 
 // Initialize Razorpay (lazily)
 let razorpay = null;
@@ -93,7 +94,9 @@ async function markOrderPaid(razorpayOrderId, { paymentId, signature, method } =
     console.error('Stock update failed for order', order.orderNumber, stockError);
   }
 
-  sendOrderEmails(order); // fire-and-forget; logs its own failures
+  // Fire-and-forget; each logs its own failures.
+  sendOrderEmails(order);
+  sendOrderWhatsApp(order);
 
   return { order, alreadyPaid: false };
 }
@@ -231,7 +234,14 @@ exports.createOrder = async (req, res, next) => {
     } catch (gatewayError) {
       // The Razorpay SDK rejects with { statusCode, error: { description } }
       // rather than an Error — most often wrong or mismatched keys.
-      console.error('Razorpay order creation failed:', gatewayError?.statusCode, gatewayError?.error?.description || gatewayError?.message);
+      // A 401 from Razorpay means the server's own keys are wrong, not that the
+      // shopper is signed out — so the browser still gets a 502 (the frontend
+      // treats 401 as an expired session), and the log names the real cause.
+      if (gatewayError?.statusCode === 401) {
+        console.error('Razorpay rejected RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET (401). Check the keys and that test/live mode match.');
+      } else {
+        console.error('Razorpay order creation failed:', gatewayError?.statusCode, gatewayError?.error?.description || gatewayError?.message);
+      }
       return res.status(502).json({
         success: false,
         message: 'Could not reach the payment gateway. Please try again in a moment.',

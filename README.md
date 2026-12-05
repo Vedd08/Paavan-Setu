@@ -159,6 +159,33 @@ ORDER_EMAIL_FROM="Paavan Setu <orders@paavansetu.com>"
 `RAZORPAY_WEBHOOK_SECRET`. It marks orders paid even if the customer closes the
 tab before the browser confirms.
 
+**WhatsApp order message:** after a payment is confirmed the customer gets an
+"order placed" WhatsApp message (`backend/utils/orderWhatsApp.js`). It is off until
+`WHATSAPP_TOKEN` (a permanent System User token with `whatsapp_business_messaging`)
+and `WHATSAPP_PHONE_NUMBER_ID` are set. In WhatsApp Manager → Message templates,
+create a **Utility** template named `order_placed`, language **English** (`en`), with
+an **image** header, number-style variables, and this body:
+
+```
+*Your order is placed successfully!*
+
+Hey {{1}},
+
+Your order #{{2}} worth ₹{{3}} is now successfully placed!
+
+We are getting your books ready and will contact you with delivery updates.
+
+Regards,
+Paavan Setu
+```
+
+Optional button: *Visit website*, static URL `https://www.paavansetu.com/books`.
+The header image is `frontend/public/images/whatsapp-order.jpg`. If the template has
+another name or language, set `WHATSAPP_ORDER_TEMPLATE` / `WHATSAPP_TEMPLATE_LANG`.
+
+A new number must also be registered once through the API. From `backend/`:
+`node scripts/whatsapp.js register <6-digit PIN>`, then `status` and `test <mobile>`.
+
 **Frontend (.env)**
 ```env
 REACT_APP_API_URL=http://localhost:5000

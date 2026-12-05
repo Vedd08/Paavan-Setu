@@ -42,9 +42,11 @@ const lightTextFieldStyle = {
   '& .MuiInputLabel-root.Mui-focused': { color: 'var(--color-ink)', fontWeight: 600 },
 };
 
+/* New books start at the shop's standard offer: ₹200 struck through, ₹100 to
+   pay. Both stay editable; clearing the sale price removes the strike-through. */
 const emptyBook = {
   title: '', subtitle: '', description: '', authorName: '', categoryId: '',
-  price: '', salePrice: '', isbn: '', pages: '', audience: '', stock: '',
+  price: '200', salePrice: '100', isbn: '', pages: '', audience: '', stock: '',
   tag: '', language: 'English', isFeatured: false, isPublished: true, isNewArrival: true,
   coverImage: '', slug: '', accentBg: '', accentBorder: '', accentCol: ''
 };
@@ -781,8 +783,8 @@ export default function BooksManagement() {
             <Box>
               <Typography variant="h6" sx={{ fontSize: '1.1rem', fontWeight: 700, mb: 2, color: 'var(--color-ink)' }}>Pricing & Inventory</Typography>
               <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-                <TextField label="Price (₹) *" type="number" value={formData.price} onChange={e => setFormData(p => ({ ...p, price: e.target.value }))} fullWidth sx={lightTextFieldStyle} />
-                <TextField label="Sale Price (₹)" type="number" value={formData.salePrice} onChange={e => setFormData(p => ({ ...p, salePrice: e.target.value }))} fullWidth sx={lightTextFieldStyle} />
+                <TextField label="Price (₹) *" helperText="Shown crossed out when there is a sale price" type="number" value={formData.price} onChange={e => setFormData(p => ({ ...p, price: e.target.value }))} fullWidth sx={lightTextFieldStyle} />
+                <TextField label="Sale Price (₹)" helperText="What the customer pays" type="number" value={formData.salePrice} onChange={e => setFormData(p => ({ ...p, salePrice: e.target.value }))} fullWidth sx={lightTextFieldStyle} />
                 <TextField label="Stock" type="number" value={formData.stock} onChange={e => setFormData(p => ({ ...p, stock: e.target.value }))} fullWidth sx={lightTextFieldStyle} />
               </Box>
             </Box>

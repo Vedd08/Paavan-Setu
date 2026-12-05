@@ -14,6 +14,7 @@ const Book = require('../models/Book');
 const Category = require('../models/Category');
 const Author = require('../models/Author');
 const SiteSettings = require('../models/SiteSettings');
+const { SERIES_BOOKS, LIST_PRICE, SALE_PRICE } = require('./seriesBooks');
 
 const FRESH = process.argv.includes('--fresh');
 
@@ -46,7 +47,7 @@ const BOOKS = [
     title: 'My Friend Ganesha',
     subtitle: 'Early Learners / Primary',
     description: 'My Friend Ganesha helps children learn good values and simple life skills through gentle stories and playful moments with their favourite friend, Ganesha.',
-    audience: 'Class 9-12', pages: 220, price: 200, language: 'English',
+    audience: 'Class 9-12', pages: 220, price: LIST_PRICE, salePrice: SALE_PRICE, language: 'English',
     coverImage: '/uploads/seed/Myfriendganesha2.jpeg', coverImageAlt: 'My Friend Ganesha book cover',
     tag: 'Bestseller', rating: 4.9, reviewCount: 128, stock: 50,
     isFeatured: true, categoryName: 'English Books', order: 1,
@@ -57,7 +58,7 @@ const BOOKS = [
     title: "Krishnaa's Classroom",
     subtitle: 'Primary / Upper Primary',
     description: "This is the Bhagavad Gita retold for children in a way that is simple, engaging, and alive. Each chapter becomes a short, colorful story where the reader steps into Arjun's place, makes decisions, and discovers the lesson for themselves.",
-    audience: 'Age 6+', pages: 180, price: 250, language: 'English',
+    audience: 'Age 6+', pages: 180, price: LIST_PRICE, salePrice: SALE_PRICE, language: 'English',
     coverImage: '/uploads/seed/krishna_classroom.jpeg', coverImageAlt: "Krishnaa's Classroom book cover",
     tag: 'New', rating: 4.8, reviewCount: 87, stock: 50,
     isFeatured: true, categoryName: 'English Books', order: 2,
@@ -68,7 +69,7 @@ const BOOKS = [
     title: 'Hanuman Chalisa',
     subtitle: 'Primary / Middle School',
     description: "This book gently answers those questions. Through simple meanings, inspiring stories from Hanuman's life, relatable value-based tales, and thoughtful activities, children don't just chant—they understand.",
-    audience: 'Class 7-10', pages: 160, price: 250, language: 'English',
+    audience: 'Class 7-10', pages: 160, price: LIST_PRICE, salePrice: SALE_PRICE, language: 'English',
     coverImage: '/uploads/seed/Hanuman_chalisa2.jpeg', coverImageAlt: 'Hanuman Chalisa book cover',
     tag: 'Workbook', rating: 4.7, reviewCount: 63, stock: 50,
     categoryName: 'English Books', order: 3,
@@ -79,7 +80,7 @@ const BOOKS = [
     title: 'Krishna Leela',
     subtitle: 'Primary',
     description: 'Krishna Leela is a gentle collection of childhood stories told in simple, lyrical language; these stories follow a playful little boy and the people around him—his family, friends, and village—through moments of joy, mischief, courage, and care.',
-    audience: 'Parents', pages: 200, price: 200, language: 'English',
+    audience: 'Parents', pages: 200, price: LIST_PRICE, salePrice: SALE_PRICE, language: 'English',
     coverImage: '/uploads/seed/Krishna_leela2.jpeg', coverImageAlt: 'Krishna Leela book cover',
     tag: 'For Parents', rating: 4.9, reviewCount: 54, stock: 50,
     categoryName: 'English Books', order: 4,
@@ -90,7 +91,7 @@ const BOOKS = [
     title: 'Kids Ramayana',
     subtitle: 'Primary / Upper Primary',
     description: 'This book presents a carefully adapted retelling of the Ramayan, based on the Valmiki tradition, for young readers. The narrative has been structured to support clarity of thought, emotional balance, and ethical understanding.',
-    audience: 'Teachers & Schools', pages: 280, price: 250, language: 'English',
+    audience: 'Teachers & Schools', pages: 280, price: LIST_PRICE, salePrice: SALE_PRICE, language: 'English',
     coverImage: '/uploads/seed/Ramayan2.jpeg', coverImageAlt: 'Kids Ramayana book cover',
     tag: 'Curriculum', rating: 4.8, reviewCount: 41, stock: 50,
     categoryName: 'English Books', order: 5,
@@ -102,7 +103,7 @@ const BOOKS = [
     slug: 'my-friend-ganesha-gujarati',
     subtitle: 'પ્રારંભિક શીખનારા / પ્રાથમિક',
     description: 'બાળકોને તેમના પ્રિય મિત્ર ગણેશ સાથેની કોમળ વાર્તાઓ અને રમતિયાળ ક્ષણો દ્વારા સારા મૂલ્યો અને સરળ જીવન કૌશલ્યો શીખવામાં મદદ કરે છે. દબાણ કે ઉપદેશ આપ્યા વિના, આ પુસ્તક બાળકોને શાંતિથી વિચારવા, અન્યની આદર કરવા અને આત્મવિશ્વાસ સાથે દરેક દિવસની શરૂઆત કરવા માર્ગદર્શન આપે છે.',
-    audience: 'Class 9-12', pages: 220, price: 180, language: 'Gujarati',
+    audience: 'Class 9-12', pages: 220, price: LIST_PRICE, salePrice: SALE_PRICE, language: 'Gujarati',
     coverImage: '/uploads/seed/myfriendganesha2.png', coverImageAlt: 'માય ફ્રેન્ડ ગણેશ book cover',
     tag: 'Bestseller', rating: 4.9, reviewCount: 128, stock: 50,
     isFeatured: true, categoryName: 'Gujarati Books', order: 6,
@@ -114,7 +115,7 @@ const BOOKS = [
     slug: 'krishnani-pathshala-gujarati',
     subtitle: 'પ્રાથમિક / ઉચ્ચ પ્રાથમિક',
     description: 'આ ભગવદ ગીતા બાળકોને સરળ, આકર્ષક અને જીવંત રીતે ફરીથી કહેવામાં આવી છે. દરેક પ્રકરણ એક ટૂંકી, રંગીન વાર્તા બની જાય છે જ્યાં વાચક અર્જુનના સ્થાને પણ મૂકે છે, નિર્ણય લે છે અને પોતાને માટે પાઠ શોધે છે.',
-    audience: 'Age 6+', pages: 180, price: 220, language: 'Gujarati',
+    audience: 'Age 6+', pages: 180, price: LIST_PRICE, salePrice: SALE_PRICE, language: 'Gujarati',
     coverImage: '/uploads/seed/krishna_pathsala2.png', coverImageAlt: 'કૃષ્ણની પાઠશાળા book cover',
     tag: 'New', rating: 4.8, reviewCount: 87, stock: 50,
     categoryName: 'Gujarati Books', order: 7,
@@ -126,7 +127,7 @@ const BOOKS = [
     slug: 'hanuman-chalisa-gujarati',
     subtitle: 'પ્રાથમિક / માધ્યમિક શાળા',
     description: 'આ પુસ્તક આ પ્રશ્નોના જવાબો હળવાશથી આપે છે. સરળ અર્થો, હૃદયસ્પર્શી જીવનની પ્રેરણાદાયી વાર્તાઓ, સંબંધિત મૂલ્ય-આધારિત વાર્તાઓ અને વિચારશીલ પ્રવૃત્તિઓ દ્વારા, બાળકો ફક્ત જપ નથી — તેઓ સમજવા લાગે છે.',
-    audience: 'Class 7-10', pages: 160, price: 210, language: 'Gujarati',
+    audience: 'Class 7-10', pages: 160, price: LIST_PRICE, salePrice: SALE_PRICE, language: 'Gujarati',
     coverImage: '/uploads/seed/hanumanchalisa2.png', coverImageAlt: 'હનુમાન ચાલીસા book cover',
     tag: 'Workbook', rating: 4.7, reviewCount: 63, stock: 50,
     categoryName: 'Gujarati Books', order: 8,
@@ -138,7 +139,7 @@ const BOOKS = [
     slug: 'krishna-leela-gujarati',
     subtitle: 'પ્રાથમિક',
     description: 'કૃષ્ણલીલા આ બાળપણની વાર્તાઓનો એક સૌમ્ય સંગ્રહ છે જે સરળ, ગીતાત્મક ભાષામાં કહેવામાં આવ્યા છે; આ વાર્તાઓ એક રમતિયાળ નાના છોકરા અને તેની આસપાસના લોકો – તેના પરિવાર, મિત્રો અને ગામ – ને આનંદ, તોફાન, હિંમત અને સંભાળની ક્ષણો દ્વારા અનુસરે છે.',
-    audience: 'Parents', pages: 200, price: 180, language: 'Gujarati',
+    audience: 'Parents', pages: 200, price: LIST_PRICE, salePrice: SALE_PRICE, language: 'Gujarati',
     coverImage: '/uploads/seed/kleela.png', coverImageAlt: 'ક્રિષ્ણા લીલા book cover',
     tag: 'For Parents', rating: 4.9, reviewCount: 54, stock: 50,
     categoryName: 'Gujarati Books', order: 9,
@@ -150,7 +151,7 @@ const BOOKS = [
     slug: 'ramayana-gujarati',
     subtitle: 'પ્રાથમિક / ઉચ્ચ પ્રાથમિક',
     description: 'આ પુસ્તક વાલ્મીકિ પરંપરા પર આધારિત રામાયણનું કાળજીપૂર્વક રૂપાંતરિત પુનઃકથન, યુવા વાચકો માટે રજૂ કરે છે. આ કથા વિચારની સ્પષ્ટતા, ભાવનાત્મક સંતુલન અને નૈતિક સમજણને સમર્થન આપવા માટે રચાયેલ છે.',
-    audience: 'Teachers & Schools', pages: 280, price: 200, language: 'Gujarati',
+    audience: 'Teachers & Schools', pages: 280, price: LIST_PRICE, salePrice: SALE_PRICE, language: 'Gujarati',
     coverImage: '/uploads/seed/Ramayan2.png', coverImageAlt: 'રામાયણ book cover',
     tag: 'Curriculum', rating: 4.8, reviewCount: 41, stock: 50,
     categoryName: 'Gujarati Books', order: 10,
@@ -277,7 +278,7 @@ async function run() {
   let created = 0;
   let updated = 0;
 
-  for (const { categoryName, ...data } of BOOKS) {
+  for (const { categoryName, ...data } of [...BOOKS, ...SERIES_BOOKS]) {
     const category = categoryByName[categoryName];
     const payload = {
       ...data,

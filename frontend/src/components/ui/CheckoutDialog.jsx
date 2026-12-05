@@ -160,7 +160,7 @@ export default function CheckoutDialog({ book, onClose }) {
               )}
               <Box sx={{ minWidth: 0, flex: 1 }}>
                 <Typography sx={{ fontWeight: 700, lineHeight: 1.25 }}>{book.title}</Typography>
-                <Typography sx={{ color: T.ash, fontSize: '0.85rem' }}>₹{book.price} each</Typography>
+                <Typography sx={{ color: T.ash, fontSize: '0.85rem' }}>₹{book.price} each{book.listPrice ? <> <s style={{ opacity: 0.6 }}>₹{book.listPrice}</s></> : null}</Typography>
               </Box>
               <Box sx={{ display: 'flex', alignItems: 'center', bgcolor: '#fff', borderRadius: 50, border: '1px solid rgba(0,0,0,0.1)' }}>
                 <IconButton size="small" aria-label="Decrease quantity" disabled={busy || quantity <= 1} onClick={() => setQuantity((q) => q - 1)}>
@@ -184,7 +184,7 @@ export default function CheckoutDialog({ book, onClose }) {
               <Box sx={{ gridColumn: '1 / -1' }}>
                 <TextField {...field('name')} label="Full name" required autoComplete="name" autoFocus />
               </Box>
-              <TextField {...field('phone')} label="Mobile number" required autoComplete="tel" inputProps={{ inputMode: 'tel' }} />
+              <TextField {...field('phone', { helperText: 'We’ll send order updates here on WhatsApp' })} label="Mobile number" required autoComplete="tel" inputProps={{ inputMode: 'tel' }} />
               <TextField {...field('email', { helperText: 'For your receipt (optional)' })} label="Email" type="email" autoComplete="email" />
             </Box>
 

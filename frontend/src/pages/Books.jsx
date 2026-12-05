@@ -893,7 +893,7 @@ export default function Books() {
         </motion.div>
       </section>
 
-      <CheckoutDialog book={checkoutBook} onClose={() => setCheckoutBook(null)} />
+      <CheckoutDialog book={checkoutBook} onClose={() => setCheckoutBook(null)} whatsappNumber={whatsappNumber} />
     </div>
   );
 }

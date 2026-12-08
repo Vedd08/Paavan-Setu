@@ -231,6 +231,7 @@ export default function BooksManagement() {
       setEditingBook(null);
       setFormData(emptyBook);
     }
+    setError('');
     setDialogOpen(true);
   };
 
@@ -660,7 +661,6 @@ export default function BooksManagement() {
           {editingBook ? 'Edit Book' : 'Add New Book'}
         </DialogTitle>
         <DialogContent sx={{ px: 3, py: 2 }}>
-          
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4, pt: 1 }}>
             
             {/* Section 1: Basic Details */}
@@ -818,6 +818,14 @@ export default function BooksManagement() {
 
           </Box>
         </DialogContent>
+        {/* The page-level alert sits behind this dialog, so without this a
+            failed save looks like the button did nothing. Kept beside the
+            buttons because the form is long and scrolled to the bottom. */}
+        {dialogOpen && error && (
+          <Box sx={{ px: 3, pt: 1 }}>
+            <FormAlerts error={error} onDismissError={() => setError('')} mb={0} />
+          </Box>
+        )}
         <DialogActions sx={{ p: 3, pt: 2, borderColor: '#e5e7eb' }}>
           <Button onClick={() => setDialogOpen(false)} sx={{ color: '#6b7280', fontWeight: 600 }}>Cancel</Button>
           <Button
